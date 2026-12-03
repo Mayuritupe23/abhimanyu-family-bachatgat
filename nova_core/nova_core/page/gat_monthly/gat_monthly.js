@@ -322,7 +322,7 @@ class GatMonthly {
 		const $w = d.fields_dict.img.$wrapper;
 		$w.html(`${years ? `<select class="form-control gm-year" style="max-width:260px;margin-bottom:10px">${years.options
 			.map((o) => `<option value="${o.value}" ${o.on ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>
-			<div class="text-muted small" style="margin-bottom:8px">${__("PDF and Excel have the year total and every month.")}</div>` : ""}
+			<div class="text-muted small" style="margin-bottom:8px">${__("Share, PDF and Excel have the whole year: summary, month-wise hisaab, every loan, expenses and every month.")}</div>` : ""}
 			${v.note ? `<div class="text-muted small" style="margin-bottom:8px">${esc(v.note)}</div>` : ""}
 			<div style="max-height:60vh;overflow:auto;border:1px solid var(--border-color);border-radius:10px">
 			<img class="gm-pic" style="display:block;width:100%"></div>`);

@@ -121,7 +121,30 @@ def get_year(month=None):
 	while y <= this_month:
 		years.append(y)
 		y = getdate(add_months(y, 12))
-	return {"start": start, "end": add_months(start, 11), "sheets": sheets, "years": years}
+	# the rest of the year's full account, so the year PDF alone tells the whole story
+	last = sheets[-1]["month"] if sheets else start
+	year_end = add_months(start, 12)
+	return {
+		"start": start,
+		"end": add_months(start, 11),
+		"sheets": sheets,
+		"years": years,
+		"summary": month_summary(last),
+		"month_totals": [month_summary(sh["month"]) for sh in sheets],
+		"loans": loan_report(last),
+		"expenses": frappe.get_all(
+			"Group Expense",
+			filters=[["date", ">=", start], ["date", "<", year_end]],
+			fields=["date", "description", "amount"],
+			order_by="date",
+		),
+		"exits": frappe.get_all(
+			"Member Exit",
+			filters=[["docstatus", "=", 1], ["exit_date", ">=", start], ["exit_date", "<", year_end]],
+			fields=["member_name", "exit_date", "total_savings", "earnings_share", "loan_outstanding", "payable"],
+			order_by="exit_date",
+		),
+	}
 
 
 def loan_report(month=None):

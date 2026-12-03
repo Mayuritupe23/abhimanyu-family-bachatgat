@@ -124,7 +124,76 @@ export function yearSpecs(y) {
     total: ['', 'TOTAL', '', sum(3), sum(4), sum(5), sum(6), sum(7), sum(8)],
     note: `${y.sheets.length} महिने · ${range} · फक्त मंजूर झालेले पैसे`,
   };
-  return [summary, ...months];
+  if (!y.summary) return [summary, ...months];
+  return [summary, ...fullYearSpecs(y, range), ...months];
+}
+
+// The rest of the year's full account, so one year PDF holds everything even with no backup:
+// the Total Summary card, the month-wise money flow, every loan with its date, every expense, exits.
+function fullYearSpecs(y, range) {
+  const ym = (d) => String(d || '').slice(0, 7);
+  const dmy = (d) => { const x = parse(d); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; };
+  const mon = (d) => { const x = parse(d); const n = EN_MONTHS[x.getMonth()]; return `${n[0]}${n.slice(1, 3).toLowerCase()} ${x.getFullYear()}`; };
+  const sumOf = (rows, i) => rows.reduce((a, r) => a + (+r[i] || 0), 0);
+  const card = { ...summarySpec(y.summary), sheet: 'Year Summary' };
+
+  const flow = y.sheets.map((d, i) => {
+    const paid = d.rows.filter((r) => r.state === 'paid');
+    const add = (k) => paid.reduce((a, r) => a + (r[k] || 0), 0);
+    const given = y.loans.loans.filter((l) => ym(l.disbursed_on) === ym(d.month)).reduce((a, l) => a + l.amount, 0);
+    const spent = y.expenses.filter((e) => ym(e.date) === ym(d.month)).reduce((a, e) => a + e.amount, 0);
+    const t = y.month_totals[i];
+    return [mon(d.month), add('saving'), add('interest'), add('fine'), add('emi'), given, spent, t.loan, t.cash];
+  });
+  const monthWise = {
+    file: `month-wise-${ym(y.start)}`,
+    sheet: 'Month-wise',
+    title: 'MONTH-WISE HISAAB',
+    subtitle: `YEAR: ${range.toUpperCase()}`,
+    cols: [['MONTH', 'l', 120], ['SHARES', 'r', 110], ['INTEREST', 'r', 110], ['PENALTY', 'r', 100], ['EMI BACK', 'r', 110],
+      ['LOAN GIVEN', 'r', 120, '#b45309'], ['EXPENSES', 'r', 110, '#a3124a'], ['LOAN OUT (END)', 'r', 140, '#2563eb'], ['CASH (END)', 'r', 130, '#15803d']],
+    rows: flow,
+    total: ['TOTAL', sumOf(flow, 1), sumOf(flow, 2), sumOf(flow, 3), sumOf(flow, 4), sumOf(flow, 5), sumOf(flow, 6), '', ''],
+    note: 'आले: SHARES + INTEREST + PENALTY + EMI BACK · गेले: LOAN GIVEN + EXPENSES · LOAN OUT आणि CASH महिन्याच्या शेवटी',
+  };
+
+  const loans = loanSpecs(y.loans)[1];
+
+  // a long expense note goes on several lines, so nothing is cut off
+  const expRows = [];
+  y.expenses.forEach((e, i) => {
+    const words = String(e.description || '').split(/\s+/);
+    const lines = [''];
+    words.forEach((w) => { if ((lines[lines.length - 1] + ' ' + w).length > 80) lines.push(w); else lines[lines.length - 1] = `${lines[lines.length - 1]} ${w}`.trim(); });
+    lines.forEach((t, k) => expRows.push(k ? ['', '', t, ''] : [i + 1, dmy(e.date), t, e.amount]));
+  });
+  const expenses = {
+    file: `expenses-${ym(y.start)}`,
+    sheet: 'Expenses',
+    title: 'GROUP EXPENSES',
+    subtitle: `YEAR: ${range.toUpperCase()}`,
+    cols: [['NO', 'c', 50], ['DATE', 'c', 120], ['DETAILS', 'l', 640], ['AMOUNT', 'r', 120, '#a3124a']],
+    rows: expRows.length ? expRows : [['', '', 'No expense this year', '']],
+    total: ['', '', 'TOTAL', sumOf(expRows, 3)],
+    note: `${y.expenses.length} खर्च · ${range}`,
+  };
+
+  const out = [card, monthWise, loans, expenses];
+  if (y.exits.length) {
+    const xr = y.exits.map((x, i) => [i + 1, x.member_name, dmy(x.exit_date), x.total_savings, x.earnings_share, x.loan_outstanding, x.payable]);
+    out.push({
+      file: `member-exit-${ym(y.start)}`,
+      sheet: 'Member Exit',
+      title: 'MEMBER EXIT',
+      subtitle: `YEAR: ${range.toUpperCase()}`,
+      cols: [['NO', 'c', 50], ['NAME', 'l', 220], ['EXIT DATE', 'c', 120], ['SAVINGS', 'r', 110], ['EARNINGS SHARE', 'r', 140],
+        ['LOAN LEFT', 'r', 110], ['PAID OUT', 'r', 120]],
+      rows: xr,
+      total: ['', 'TOTAL', '', sumOf(xr, 3), sumOf(xr, 4), sumOf(xr, 5), sumOf(xr, 6)],
+      note: 'गट सोडलेले सभासद',
+    });
+  }
+  return out;
 }
 
 // month-end "Total Summary" card: what came in = where the money is

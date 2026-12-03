@@ -151,7 +151,7 @@ const notPaid = computed(() => rows.value.filter((r) => !paid(r)).map((r) => r.m
         </select>
         <div class="vimg"><img :src="view.url" alt="" :class="{ fit: view.specs.length === 1 && view.specs[0].card }"></div>
         <p v-if="view.pdfShare" class="muted small note">{{ t('Page 1: this month. Page 2: the whole gat year.') }}</p>
-        <p v-if="view.year" class="muted small note">{{ t('Share, PDF and Excel have the year total and every month.') }}</p>
+        <p v-if="view.year" class="muted small note">{{ t('Share, PDF and Excel have the whole year: summary, month-wise hisaab, every loan, expenses and every month.') }}</p>
         <div class="exports">
           <button v-if="canShare" class="ex share" :disabled="!!busyExport || !view.files" @click="exportAs('share')"><Icon name="share" :size="18" />{{ view.files ? t('Share') : '…' }}</button>
           <button class="ex" :disabled="!!busyExport" @click="exportAs('image')"><Icon name="image" :size="18" />{{ t('Download image') }}</button>
