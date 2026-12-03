@@ -2,17 +2,16 @@
 //   Entry        - Nitin / Mayuri tick each member's payment as the money reaches Ratnakar
 //   Paise Bharna - start-of-month sheet for the WhatsApp group (what each member has to pay)
 //   Statement    - month-end financial statement for the WhatsApp group
-// Both sheets open as a picture first, then copy / download from there (drawn on a canvas, no library).
+// Sheets open as a picture first, then copy / download from there; pictures, PDF and the sheet specs
+// come from the phone app's sheetExport.js (gat_sheets.bundle.js), so desk and phone match.
 
 const API = "nova_core.monthly";
-const MR_MONTHS = ["जानेवारी", "फेब्रुवारी", "मार्च", "एप्रिल", "मे", "जून", "जुलै", "ऑगस्ट", "सप्टेंबर", "ऑक्टोबर", "नोव्हेंबर", "डिसेंबर"];
-const mr_digits = (s) => String(s).replace(/\d/g, (d) => "०१२३४५६७८९"[d]);
 const num = (v) => Math.round(v || 0).toLocaleString("en-IN");
 const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
 
 frappe.pages["gat-monthly"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Monthly Sheet"), single_column: true });
-	new GatMonthly(page);
+	frappe.require("gat_sheets.bundle.js", () => new GatMonthly(page));
 };
 
 class GatMonthly {
@@ -210,43 +209,11 @@ class GatMonthly {
 	// ------------------------------------------------------------ shared sheets
 
 	demand_spec() {
-		const d = this.data;
-		const m = moment(d.month);
-		const rows = d.rows.map((r) => [r.no, r.member_name, r.loan, r.interest, r.saving, "", r.saving + r.interest]);
-		const sum = (i) => rows.reduce((a, r) => a + (+r[i] || 0), 0);
-		return {
-			title: `${MR_MONTHS[m.month()]} ${mr_digits(m.year())} – या महिन्याचे पैसे भरणा`,
-			meta: [`Interest ${d.interest_rate}%`, `Monthly ₹${num(d.monthly_saving)}`, `शेवटची तारीख ${mr_digits(moment(d.due_date).format("DD/MM/YYYY"))}`],
-			cols: [
-				["NO", "c", 50], ["NAME", "l", 230], ["BALANCE LOAN", "r", 140, "#2563eb"], ["INTEREST", "r", 110],
-				["MONTHLY", "r", 110], ["EMI", "r", 100, null, "#fef9c3"], ["TOTAL TO PAY", "r", 140],
-			],
-			rows,
-			total: ["", "TOTAL", sum(2), sum(3), sum(4), "", sum(6)],
-			note: "EMI खाना भरा, TOTAL मध्ये EMI जोडा. उशीर झाल्यास दंड लागेल.",
-		};
+		return gat.sheets.demandSpec(this.data);
 	}
 
 	statement_spec(d = this.data) {
-		// only approved payments count; a sent-but-not-approved one shows as not paid yet
-		const rows = d.rows.map((r) => {
-			const ok = r.state === "paid";
-			return [r.no, r.member_name, ok ? r.saving : 0, r.loan, ok ? r.interest : 0,
-				ok ? r.emi : 0, ok ? r.fine : 0, ok ? r.total : 0, r.balance];
-		});
-		const sum = (i) => rows.reduce((a, r) => a + (+r[i] || 0), 0);
-		const unpaid = d.rows.filter((r) => r.state !== "paid").map((r) => r.member_name);
-		return {
-			title: "FINANCIAL STATEMENT / REPORT",
-			subtitle: `MONTH: ${moment(d.month).format("MMMM YYYY").toUpperCase()}`,
-			cols: [
-				["NO", "c", 50], ["NAME", "l", 220], ["SHARES", "r", 100], ["LOAN", "r", 110], ["INTEREST", "r", 100],
-				["EMI", "r", 100], ["PENALTY", "r", 100], ["TOTAL RE", "r", 110], ["BALANCE LOAN", "r", 130],
-			],
-			rows,
-			total: ["", "TOTAL", sum(2), sum(3), sum(4), sum(5), sum(6), sum(7), sum(8)],
-			note: unpaid.length ? `बाकी: ${unpaid.join(", ")}` : "सर्वांनी पैसे भरले ✔",
-		};
+		return gat.sheets.statementSpec(d);
 	}
 
 	sheet_html(spec, kind) {
@@ -260,6 +227,8 @@ class GatMonthly {
 				<button class="gm-btn" data-image="one">👁 ${__("View sheet")}</button>
 				<button class="gm-btn ghost" data-image="month">📅 ${__("Whole month (both sheets)")}</button>
 				<button class="gm-btn ghost" data-image="year">📆 ${__("Whole year (all statements)")}</button>
+				<button class="gm-btn ghost" data-image="summary">🧾 ${__("Total Summary")}</button>
+				<button class="gm-btn ghost" data-image="loans">💰 ${__("Loan Report")}</button>
 			</div>
 			<div class="gm-card gm-sheet">
 				<div class="gm-sheet-title">${esc(spec.title)}</div>
@@ -284,99 +253,6 @@ class GatMonthly {
 
 	// ------------------------------------------------------------ image
 
-	canvas(spec) {
-		const S = 2; // retina
-		const pad = 28, rowH = 34, headH = 40;
-		const width = spec.cols.reduce((a, c) => a + c[2], 0) + pad * 2;
-		const top = pad + 40 + (spec.subtitle ? 26 : 0) + (spec.meta ? 30 : 0) + 10;
-		const height = top + headH + rowH * (spec.rows.length + 1) + 50;
-		const cv = document.createElement("canvas");
-		cv.width = width * S;
-		cv.height = height * S;
-		const c = cv.getContext("2d");
-		c.scale(S, S);
-		const font = (w, s) => `${w} ${s}px "Noto Sans Devanagari", "Noto Sans", Arial, sans-serif`;
-
-		c.fillStyle = "#ffffff";
-		c.fillRect(0, 0, width, height);
-		c.fillStyle = "#14532d";
-		c.font = font(800, 24);
-		c.textAlign = "center";
-		c.fillText(spec.title, width / 2, pad + 24);
-		let y = pad + 40;
-		if (spec.subtitle) {
-			c.fillStyle = "#16a34a";
-			c.font = font(700, 16);
-			c.fillText(spec.subtitle, width / 2, y + 12);
-			y += 26;
-		}
-		if (spec.meta) {
-			c.fillStyle = "#b45309";
-			c.font = font(700, 14);
-			c.fillText(spec.meta.join("     ·     "), width / 2, y + 14);
-			y += 30;
-		}
-		y = top;
-
-		const xs = [];
-		let x = pad;
-		spec.cols.forEach((col) => {
-			xs.push(x);
-			x += col[2];
-		});
-		const text = (v, i, yy, bold, color) => {
-			const [, align, w] = spec.cols[i];
-			c.fillStyle = color || "#0f172a";
-			c.font = font(bold ? 700 : 500, 14);
-			c.textAlign = align === "r" ? "right" : align === "c" ? "center" : "left";
-			const tx = align === "r" ? xs[i] + w - 10 : align === "c" ? xs[i] + w / 2 : xs[i] + 10;
-			c.fillText(typeof v === "number" ? num(v) : String(v ?? ""), tx, yy);
-		};
-
-		// header
-		c.fillStyle = "#15803d";
-		c.fillRect(pad, y, width - pad * 2, headH);
-		spec.cols.forEach((col, i) => text(col[0], i, y + 26, true, "#ffffff"));
-		y += headH;
-
-		spec.rows.forEach((r, ri) => {
-			c.fillStyle = ri % 2 ? "#f0fdf4" : "#ffffff";
-			c.fillRect(pad, y, width - pad * 2, rowH);
-			spec.cols.forEach((col, i) => {
-				if (col[4]) {
-					c.fillStyle = col[4];
-					c.fillRect(xs[i], y, col[2], rowH);
-				}
-			});
-			r.forEach((v, i) => text(v, i, y + 22, i === 1 || i === r.length - 1, spec.cols[i][3]));
-			y += rowH;
-		});
-
-		c.fillStyle = "#dcfce7";
-		c.fillRect(pad, y, width - pad * 2, rowH);
-		spec.total.forEach((v, i) => text(v, i, y + 22, true, "#14532d"));
-		y += rowH;
-
-		// grid
-		c.strokeStyle = "#bbf7d0";
-		c.lineWidth = 1;
-		c.strokeRect(pad, top, width - pad * 2, y - top);
-		xs.slice(1).forEach((gx) => {
-			c.beginPath();
-			c.moveTo(gx, top);
-			c.lineTo(gx, y);
-			c.stroke();
-		});
-
-		c.fillStyle = "#64748b";
-		c.font = font(500, 13);
-		c.textAlign = "left";
-		c.fillText(spec.note, pad, y + 26);
-		c.textAlign = "right";
-		c.fillText("Abhimanyu Family Bachat Gat", width - pad, y + 26);
-		return cv;
-	}
-
 	// open the sheet as a picture first; copy / download only from there
 	//   one = the sheet on screen, month = Paise Bharna + Statement together
 	//   year = the gat year's total + every month's statement (picture: the total; Excel: all tabs)
@@ -392,51 +268,35 @@ class GatMonthly {
 				this.show(v, { options: v.years.map((d) => ({ value: d, label: label(d), on: d === v.start })), load })
 			);
 		}
-		const specs = which === "month" ? [this.demand_spec(), this.statement_spec()]
-			: [this.tab === "statement" ? this.statement_spec() : this.demand_spec()];
+		const at = this.month.format("YYYY-MM-DD");
 		const ym = this.month.format("YYYY-MM");
-		this.show({
-			specs, pics: specs,
-			name: which === "month" ? `gat-${ym}` : `${this.tab === "statement" ? "statement" : "paise-bharna"}-${ym}`,
-			title: which === "month" ? __("Whole month") + " · " + this.month.format("MMMM YYYY") : specs[0].title,
+		if (which === "loans")
+			return frappe.xcall("nova_core.mobile.loan_report", { month: at }).then((r) => {
+				const specs = gat.sheets.loanSpecs(r);
+				this.show({ specs, pics: specs, name: specs[0].file, title: __("Loan Report") + " · " + this.month.format("MMMM YYYY"),
+					note: __("Page 1: this month. Page 2: the whole gat year.") });
+			});
+		const total = which === "one" ? Promise.resolve(null) : frappe.xcall("nova_core.monthly.month_summary", { month: at }).then(gat.sheets.summarySpec);
+		return total.then((card) => {
+			const specs = which === "summary" ? [card] : which === "month" ? [this.demand_spec(), this.statement_spec(), card]
+				: [this.tab === "statement" ? this.statement_spec() : this.demand_spec()];
+			this.show({
+				specs, pics: specs,
+				name: which === "month" ? `gat-${ym}` : specs[0].file,
+				title: which === "month" ? __("Whole month") + " · " + this.month.format("MMMM YYYY") : specs[0].title,
+			});
 		});
 	}
 
 	year_specs(y) {
-		const label = (d) => moment(d).format("MMM YYYY");
-		const months = y.sheets.map((d) => Object.assign(this.statement_spec(d), { sheet: label(d.month) }));
-		const by = new Map();
-		y.sheets.forEach((d) =>
-			d.rows.forEach((r) => {
-				const ok = r.state === "paid";
-				const m = by.get(r.member) || { name: r.member_name, shares: 0, interest: 0, emi: 0, fine: 0, total: 0, months: 0, balance: 0 };
-				if (ok) Object.assign(m, { shares: m.shares + r.saving, interest: m.interest + r.interest, emi: m.emi + r.emi,
-					fine: m.fine + r.fine, total: m.total + r.total, months: m.months + 1 });
-				m.balance = r.balance; // loan left after the last month in the list
-				by.set(r.member, m);
-			})
-		);
-		const rows = [...by.values()].map((m, i) => [i + 1, m.name, m.months, m.shares, m.interest, m.emi, m.fine, m.total, m.balance]);
-		const sum = (i) => rows.reduce((a, r) => a + (+r[i] || 0), 0);
-		const range = `${label(y.start)} – ${label(y.end)}`;
-		return [{
-			file: `gat-year-${moment(y.start).format("YYYY-MM")}`,
-			sheet: "Year Total",
-			title: "YEARLY STATEMENT / TOTAL",
-			subtitle: `YEAR: ${range.toUpperCase()}`,
-			cols: [["NO", "c", 50], ["NAME", "l", 220], ["MONTHS PAID", "r", 110], ["SHARES", "r", 110], ["INTEREST", "r", 110],
-				["EMI", "r", 100], ["PENALTY", "r", 100], ["TOTAL PAID", "r", 120], ["BALANCE LOAN", "r", 130, "#2563eb"]],
-			rows,
-			total: ["", "TOTAL", "", sum(3), sum(4), sum(5), sum(6), sum(7), sum(8)],
-			note: `${y.sheets.length} महिने · ${range} · फक्त मंजूर झालेले पैसे`,
-		}, ...months];
+		return gat.sheets.yearSpecs(y);
 	}
 
 	// one dialog: picture of view.pics; image / Excel / PDF / copy of the view on screen.
 	// Picking another year loads it into the same dialog.
 	paint(view) {
 		return new Promise((ok) =>
-			this.stack(view.pics.map((sp) => this.canvas(sp))).toBlob((blob) => {
+			gat.sheets.imageBlob(view.pics).then((blob) => {
 				view.blob = blob;
 				view.url = URL.createObjectURL(blob);
 				ok(view);
@@ -463,10 +323,11 @@ class GatMonthly {
 		$w.html(`${years ? `<select class="form-control gm-year" style="max-width:260px;margin-bottom:10px">${years.options
 			.map((o) => `<option value="${o.value}" ${o.on ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>
 			<div class="text-muted small" style="margin-bottom:8px">${__("PDF and Excel have the year total and every month.")}</div>` : ""}
+			${v.note ? `<div class="text-muted small" style="margin-bottom:8px">${esc(v.note)}</div>` : ""}
 			<div style="max-height:60vh;overflow:auto;border:1px solid var(--border-color);border-radius:10px">
 			<img class="gm-pic" style="display:block;width:100%"></div>`);
 		const put = (next) => {
-			if (v.url) URL.revokeObjectURL(v.url);
+			if (v !== next && v.url) URL.revokeObjectURL(v.url); // the first paint fills the same view
 			v = next;
 			d.set_title(v.title);
 			$w.find(".gm-pic").attr("src", v.url);
@@ -476,7 +337,7 @@ class GatMonthly {
 				e.target.disabled = true;
 				years.load(e.target.value).then((n) => this.paint(n)).then(put).finally(() => (e.target.disabled = false));
 			});
-		d.add_custom_action("📄 " + __("Download PDF"), () => this.pdf(v.specs).then((b) => this.download(b, `${v.name}.pdf`)));
+		d.add_custom_action("📄 " + __("Download PDF"), () => gat.sheets.pdfBlob(v.specs).then((b) => this.download(b, `${v.name}.pdf`)));
 		if (navigator.clipboard && window.ClipboardItem)
 			d.add_custom_action("📋 " + __("Copy for WhatsApp"), () =>
 				navigator.clipboard
@@ -488,60 +349,6 @@ class GatMonthly {
 			put(n);
 			d.show();
 		});
-	}
-
-	// PDF, one sheet per A4 landscape page, from the same pictures (each page is a JPEG; no library)
-	async pdf(specs) {
-		const cvs = specs.map((sp) => this.canvas(sp));
-		const jpgs = await Promise.all(cvs.map((c) => new Promise((ok) => c.toBlob((b) => b.arrayBuffer().then((a) => ok(new Uint8Array(a))), "image/jpeg", 0.9))));
-		const enc = new TextEncoder();
-		const parts = [], offsets = [];
-		let len = 0;
-		const push = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
-		const obj = (n, ...body) => { offsets[n] = len; push(`${n} 0 obj\n`); body.forEach(push); push("\nendobj\n"); };
-		const W = 842, H = 595;
-		push("%PDF-1.4\n");
-		const kids = [];
-		cvs.forEach((c, i) => {
-			const page = 3 + i * 3, content = page + 1, img = page + 2;
-			kids.push(`${page} 0 R`);
-			const k = Math.min((W - 40) / c.width, (H - 40) / c.height);
-			const w = c.width * k, h = c.height * k;
-			const draw = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${((W - w) / 2).toFixed(2)} ${(H - 20 - h).toFixed(2)} cm /I Do Q`;
-			obj(page, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /I ${img} 0 R >> >> /Contents ${content} 0 R >>`);
-			obj(content, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-			obj(img, `<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpgs[i].length} >>\nstream\n`, jpgs[i], "\nendstream");
-		});
-		obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
-		obj(2, `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`);
-		const size = 3 + cvs.length * 3;
-		const xref = len;
-		push(`xref\n0 ${size}\n0000000000 65535 f \n`);
-		for (let n = 1; n < size; n++) push(`${String(offsets[n]).padStart(10, "0")} 00000 n \n`);
-		push(`trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-		return new Blob(parts, { type: "application/pdf" });
-	}
-
-	stack(cvs) {
-		if (cvs.length === 1) return cvs[0];
-		const gap = 80;
-		const out = document.createElement("canvas");
-		out.width = Math.max(...cvs.map((c) => c.width));
-		out.height = cvs.reduce((a, c) => a + c.height, 0) + gap * (cvs.length - 1);
-		const c = out.getContext("2d");
-		c.fillStyle = "#ffffff";
-		c.fillRect(0, 0, out.width, out.height);
-		let y = 0;
-		cvs.forEach((cv, i) => {
-			c.drawImage(cv, (out.width - cv.width) / 2, y);
-			y += cv.height;
-			if (i < cvs.length - 1) {
-				c.fillStyle = "#e2e8f0";
-				c.fillRect(0, y + gap / 2 - 2, out.width, 4);
-				y += gap;
-			}
-		});
-		return out;
 	}
 
 	download(blob, file) {
