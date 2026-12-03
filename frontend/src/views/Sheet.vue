@@ -6,7 +6,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import { m } from '../api.js';
-import { pdfBlob, yearSpecs, demandSpec, imageBlob, saveFile, shareImage, statementSpec, summarySpec, xlsxBlob } from '../sheetExport.js';
+import { pdfBlob, yearSpecs, demandSpec, imageBlob, saveFile, shareFile, shareImage, statementSpec, summarySpec, xlsxBlob } from '../sheetExport.js';
 import { t } from '../i18n.js';
 import { monthName, rupee, todayISO } from '../util.js';
 
@@ -92,7 +92,8 @@ async function exportAs(kind) {
   const { specs, name } = view.value;
   busyExport.value = kind;
   try {
-    if (kind === 'share') await shareImage(view.value.year ? specs[0] : specs, name);
+    // the year has a page per month: share it as one PDF, like the PDF button
+    if (kind === 'share') await (view.value.year ? shareFile(await pdfBlob(specs), `${name}.pdf`) : shareImage(specs, name));
     else if (kind === 'pdf') saveFile(await pdfBlob(specs), `${name}.pdf`);
     else if (kind === 'image') saveFile(await imageBlob(view.value.year ? specs[0] : specs), `${name}.png`);
     else saveFile(await xlsxBlob(specs), `${name}.xlsx`);
@@ -134,7 +135,7 @@ const notPaid = computed(() => rows.value.filter((r) => !paid(r)).map((r) => r.m
           <option v-for="y in view.years" :key="y" :value="String(y).slice(0, 10)">{{ yearLabel(y) }}</option>
         </select>
         <div class="vimg"><img :src="view.url" alt="" :class="{ fit: view.specs.length === 1 && view.specs[0].card }"></div>
-        <p v-if="view.year" class="muted small note">{{ t('PDF and Excel have the year total and every month.') }}</p>
+        <p v-if="view.year" class="muted small note">{{ t('Share, PDF and Excel have the year total and every month.') }}</p>
         <div class="exports">
           <button v-if="canShare" class="ex share" :disabled="!!busyExport" @click="exportAs('share')"><Icon name="share" :size="18" />{{ t('Share') }}</button>
           <button class="ex" :disabled="!!busyExport" @click="exportAs('image')"><Icon name="image" :size="18" />{{ t('Download image') }}</button>
