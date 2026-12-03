@@ -343,6 +343,14 @@ def year_sheets(month=None):
 
 
 @frappe.whitelist()
+def loan_report(month=None):
+	"""Loan report for everyone, like the sheet: who got a loan, when, how much, what is left."""
+	from nova_core.monthly import loan_report
+
+	return loan_report(month)
+
+
+@frappe.whitelist()
 def sheet(month=None):
 	"""The month's sheet for everyone: what each member has to pay, and the month-end statement."""
 	from nova_core.monthly import get_sheet

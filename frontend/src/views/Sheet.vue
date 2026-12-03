@@ -6,7 +6,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import { m } from '../api.js';
-import { pdfBlob, yearSpecs, demandSpec, imageBlob, saveFile, shareFile, shareImage, statementSpec, summarySpec, xlsxBlob } from '../sheetExport.js';
+import { loanSpecs, pdfBlob, yearSpecs, demandSpec, imageBlob, saveFile, shareFile, shareImage, statementSpec, summarySpec, xlsxBlob } from '../sheetExport.js';
 import { t } from '../i18n.js';
 import { monthName, rupee, todayISO } from '../util.js';
 
@@ -70,6 +70,13 @@ async function openView(which, at = month.value) {
     } catch (e) { error.value = e.message; } finally { busyYear.value = false; }
     return;
   }
+  if (which === 'loans') {
+    try {
+      const specs = loanSpecs(await m('loan_report', { month: d.value.month }));
+      view.value = { specs, name: specs[0].file, url: URL.createObjectURL(await imageBlob(specs)), pdfShare: true, title: t('Loan Report') };
+    } catch (e) { error.value = e.message; }
+    return;
+  }
   let specs;
   try {
     // month-end: Paise Bharna + Statement + the Total Summary card
@@ -93,7 +100,7 @@ async function exportAs(kind) {
   busyExport.value = kind;
   try {
     // the year has a page per month: share it as one PDF, like the PDF button
-    if (kind === 'share') await (view.value.year ? shareFile(await pdfBlob(specs), `${name}.pdf`) : shareImage(specs, name));
+    if (kind === 'share') await (view.value.year || view.value.pdfShare ? shareFile(await pdfBlob(specs), `${name}.pdf`) : shareImage(specs, name));
     else if (kind === 'pdf') saveFile(await pdfBlob(specs), `${name}.pdf`);
     else if (kind === 'image') saveFile(await imageBlob(view.value.year ? specs[0] : specs), `${name}.png`);
     else saveFile(await xlsxBlob(specs), `${name}.xlsx`);
@@ -125,16 +132,18 @@ const notPaid = computed(() => rows.value.filter((r) => !paid(r)).map((r) => r.m
       <button class="ex month" @click="openView('month')"><Icon name="table" :size="18" />{{ t('Whole month') }}</button>
       <button class="ex year" :disabled="busyYear" @click="openView('year')"><Icon name="table" :size="18" />{{ busyYear ? '…' : t('Whole year') }}</button>
       <button class="ex total" @click="openView('summary')"><Icon name="table" :size="18" />{{ t('Total Summary') }}</button>
+      <button class="ex loans" @click="openView('loans')"><Icon name="table" :size="18" />{{ t('Loan Report') }}</button>
     </div>
 
     <div v-if="view" class="viewer" @click.self="closeView">
       <div class="vbox">
-        <div class="vhead"><b>{{ view.year ? t('Whole year') : view.specs.length > 1 ? t('Whole month') : view.specs[0].title }}</b>
+        <div class="vhead"><b>{{ view.title || (view.year ? t('Whole year') : view.specs.length > 1 ? t('Whole month') : view.specs[0].title) }}</b>
           <button class="icon-btn" @click="closeView">✕</button></div>
         <select v-if="view.year" class="input" :value="view.picked" :disabled="busyYear" @change="openView('year', $event.target.value)">
           <option v-for="y in view.years" :key="y" :value="String(y).slice(0, 10)">{{ yearLabel(y) }}</option>
         </select>
         <div class="vimg"><img :src="view.url" alt="" :class="{ fit: view.specs.length === 1 && view.specs[0].card }"></div>
+        <p v-if="view.pdfShare" class="muted small note">{{ t('Page 1: this month. Page 2: the whole gat year.') }}</p>
         <p v-if="view.year" class="muted small note">{{ t('Share, PDF and Excel have the year total and every month.') }}</p>
         <div class="exports">
           <button v-if="canShare" class="ex share" :disabled="!!busyExport" @click="exportAs('share')"><Icon name="share" :size="18" />{{ t('Share') }}</button>
@@ -205,6 +214,7 @@ const notPaid = computed(() => rows.value.filter((r) => !paid(r)).map((r) => r.m
 .ex:disabled { opacity: .5; }
 .ex.pdf { background: #b91c1c; border-color: #b91c1c; color: #fff; }
 .ex.year { background: #b45309; border-color: #b45309; color: #fff; }
+.ex.loans { background: #6d28d9; border-color: #6d28d9; color: #fff; }
 .ex.total { background: #0b3356; border-color: #0b3356; color: #fff; }
 .ex.month { background: #14532d; border-color: #14532d; color: #fff; }
 .viewer { position: fixed; inset: 0; z-index: 50; background: rgba(15,23,42,.6); display: flex; align-items: center; justify-content: center; padding: 12px; }

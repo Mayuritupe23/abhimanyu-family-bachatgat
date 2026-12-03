@@ -49,6 +49,55 @@ export function statementSpec(d) {
   };
 }
 
+// Loan report: who got a loan, on which date, how much, what came back, what is left.
+//   page 1 = the month (running loans + the ones given or closed in it), page 2 = the gat year
+export function loanSpecs(r) {
+  const dmy = (d) => { const x = parse(d); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}/${x.getFullYear()}`; };
+  const my = (d) => { const x = parse(d); const n = EN_MONTHS[x.getMonth()]; return `${n[0]}${n.slice(1, 3).toLowerCase()} ${x.getFullYear()}`; };
+  const m = parse(r.month);
+  const ym = (d) => String(d).slice(0, 7);
+  const isNew = (l) => ym(l.disbursed_on) === ym(r.month);
+  const sumOf = (rows, i) => rows.reduce((a, x) => a + (+x[i] || 0), 0);
+
+  const inMonth = r.loans.filter((l) => l.balance > 0 || isNew(l) || ym(l.closed_in || '') === ym(r.month));
+  const mRows = inMonth.map((l, i) => [i + 1, isNew(l) ? `${l.member_name} (NEW)` : l.member_name, dmy(l.disbursed_on), l.amount,
+    l.emi_month, l.interest_month, l.repaid, l.balance, l.balance > 0 ? (l.due_date ? dmy(l.due_date) : '—') : 'CLOSED']);
+  const given = inMonth.filter(isNew);
+  const month = {
+    file: `loan-report-${ym(r.month)}`,
+    sheet: 'Loan Month',
+    title: 'LOAN REPORT',
+    subtitle: `MONTH: ${EN_MONTHS[m.getMonth()]} ${m.getFullYear()}`,
+    cols: [['NO', 'c', 50], ['NAME', 'l', 220], ['LOAN DATE', 'c', 120], ['LOAN', 'r', 110], ['EMI THIS MONTH', 'r', 160],
+      ['INTEREST THIS MONTH', 'r', 200], ['TOTAL REPAID', 'r', 120], ['BALANCE LOAN', 'r', 130, '#2563eb'], ['CLOSE BY', 'c', 120]],
+    rows: mRows,
+    total: ['', 'TOTAL', '', sumOf(mRows, 3), sumOf(mRows, 4), sumOf(mRows, 5), sumOf(mRows, 6), sumOf(mRows, 7), ''],
+    note: given.length
+      ? `या महिन्यात दिलेले कर्ज: ${given.map((l) => `${l.member_name} ₹${num(l.amount)} (${dmy(l.disbursed_on)})`).join(', ')} · व्याज पुढच्या महिन्यापासून`
+      : 'या महिन्यात नवीन कर्ज दिले नाही',
+  };
+
+  const yStart = ym(r.start);
+  const inYear = r.loans.filter((l) => ym(l.disbursed_on) >= yStart || l.amount - l.before_year > 0);
+  const yRows = inYear.map((l, i) => [i + 1, l.member_name, dmy(l.disbursed_on), l.amount, l.emi_year, l.interest_year, l.balance,
+    l.balance > 0 ? 'RUNNING' : `CLOSED ${my(l.closed_in)}`]);
+  const newInYear = inYear.filter((l) => ym(l.disbursed_on) >= yStart);
+  const range = `${my(r.start)} – ${my(r.end)}`;
+  const year = {
+    file: `loan-report-year-${yStart}`,
+    sheet: 'Loan Year',
+    title: 'YEARLY LOAN REPORT',
+    subtitle: `YEAR: ${range.toUpperCase()} (UP TO ${EN_MONTHS[m.getMonth()]} ${m.getFullYear()})`,
+    cols: [['NO', 'c', 50], ['NAME', 'l', 220], ['LOAN DATE', 'c', 120], ['LOAN', 'r', 110], ['EMI IN YEAR', 'r', 120],
+      ['INTEREST IN YEAR', 'r', 140], ['BALANCE LOAN', 'r', 130, '#2563eb'], ['STATUS', 'c', 150]],
+    rows: yRows,
+    total: ['', 'TOTAL', '', sumOf(yRows, 3), sumOf(yRows, 4), sumOf(yRows, 5), sumOf(yRows, 6), ''],
+    note: `या वर्षात दिलेले कर्ज: ${newInYear.length} · ₹${num(newInYear.reduce((a, l) => a + l.amount, 0))}`
+      + ` · व्याज मिळाले ₹${num(sumOf(yRows, 5))} · बंद झालेले कर्ज: ${inYear.filter((l) => l.balance <= 0).length}`,
+  };
+  return [month, year];
+}
+
 // the whole gat year: a summary per member, then every month's statement on its own tab
 export function yearSpecs(y) {
   const label = (d) => { const x = parse(d); const n = EN_MONTHS[x.getMonth()]; return `${n[0]}${n.slice(1, 3).toLowerCase()} ${x.getFullYear()}`; };

@@ -124,6 +124,49 @@ def get_year(month=None):
 	return {"start": start, "end": add_months(start, 11), "sheets": sheets, "years": years}
 
 
+def loan_report(month=None):
+	"""Every loan given up to the end of `month`: when, how much, and what came back, for the month,
+	for the gat year that holds it and in all. Feeds the month and year loan reports."""
+	month = getdate(get_first_day(month or today()))
+	end = getdate(add_months(month, 1))
+	first = getdate(get_settings().group_start_date).month
+	start = month.replace(month=first) if month.month >= first else month.replace(year=month.year - 1, month=first)
+	loans = frappe.get_all(
+		"Loan",
+		filters=[["docstatus", "=", 1], ["disbursed_on", "<", end]],
+		fields=["name", "member", "member_name", "amount", "disbursed_on", "due_date"],
+		order_by="disbursed_on, name",
+	)
+	paid = frappe.db.sql(
+		"""select c.loan, p.month, c.principal, c.interest from `tabMonthly Payment Loan` c
+		join `tabMonthly Payment` p on p.name = c.parent
+		where p.docstatus = 1 and p.month < %s order by p.month""",
+		end,
+		as_dict=True,
+	)
+	by_loan = {}
+	for r in paid:
+		by_loan.setdefault(r.loan, []).append(r)
+	for ln in loans:
+		ln.update(emi_month=0, interest_month=0, emi_year=0, interest_year=0, repaid=0, interest=0, before_year=0, closed_in=None)
+		for r in by_loan.get(ln.name, []):
+			m = getdate(r.month)
+			ln.repaid += flt(r.principal)
+			ln.interest += flt(r.interest)
+			if m == month:
+				ln.emi_month += flt(r.principal)
+				ln.interest_month += flt(r.interest)
+			if m >= start:
+				ln.emi_year += flt(r.principal)
+				ln.interest_year += flt(r.interest)
+			else:
+				ln.before_year += flt(r.principal)
+			if ln.closed_in is None and ln.repaid >= flt(ln.amount):
+				ln.closed_in = m
+		ln.balance = flt(ln.amount) - ln.repaid
+	return {"month": month, "start": start, "end": getdate(add_months(start, 11)), "loans": loans}
+
+
 def _opening_balance(member, month):
 	"""Principal outstanding on loans that pay interest this month (given before the month)."""
 	return flt(
