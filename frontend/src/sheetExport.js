@@ -342,27 +342,20 @@ export function saveFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 
-// a ready file (the year PDF) to the phone share sheet, else a plain download
-export async function shareFile(blob, filename) {
-  const files = [new File([blob], filename, { type: blob.type })];
-  if (navigator.canShare && navigator.canShare({ files })) {
-    try {
-      await navigator.share({ files, title: filename });
-      return 'shared';
-    } catch (e) {
-      if (e.name === 'AbortError') return 'cancelled';
-    }
-  }
-  saveFile(blob, filename);
-  return 'downloaded';
+// The files the Share button sends, made when the sheet opens, not on the tap: a phone lets a page
+// share only right after the tap, and making a many-page PDF then took too long, so the phone
+// refused the share and the page fell back to a download.
+//   pdf = one PDF of all pages (year, loan report); else each sheet as its own picture,
+//   because one tall stacked picture gets shrunk by WhatsApp and looks blurred.
+export async function shareFilesFor(spec, name, pdf) {
+  const specs = list(spec);
+  if (pdf) return [new File([await pdfBlob(specs)], `${name}.pdf`, { type: 'application/pdf' })];
+  const blobs = await Promise.all(specs.map((x) => new Promise((ok) => drawSheet(x).toBlob(ok, 'image/png'))));
+  return blobs.map((b, i) => new File([b], `${specs.length > 1 ? specs[i].file : name}.png`, { type: 'image/png' }));
 }
 
-// phone share sheet (WhatsApp, Drive...) when the browser can share files, else a plain download.
-// Each sheet goes as its own picture: one tall stacked picture gets shrunk by WhatsApp and looks blurred.
-export async function shareImage(spec, name) {
-  const specs = list(spec);
-  const blobs = await Promise.all(specs.map((x) => new Promise((ok) => drawSheet(x).toBlob(ok, 'image/png'))));
-  const files = blobs.map((b, i) => new File([b], `${specs.length > 1 ? specs[i].file : name}.png`, { type: 'image/png' }));
+// phone share sheet (WhatsApp, Drive...); a plain download when the phone cannot share these files
+export async function shareFiles(files, name) {
   if (navigator.canShare && navigator.canShare({ files })) {
     try {
       await navigator.share({ files, title: name });
@@ -371,6 +364,6 @@ export async function shareImage(spec, name) {
       if (e.name === 'AbortError') return 'cancelled';
     }
   }
-  saveFile(await imageBlob(specs), `${name}.png`);
+  files.forEach((f) => saveFile(f, f.name));
   return 'downloaded';
 }

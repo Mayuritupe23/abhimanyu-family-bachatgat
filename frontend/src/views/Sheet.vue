@@ -2,11 +2,11 @@
 // The month's sheet for everyone, same as the group's WhatsApp images:
 //   Paise Bharna - what each member has to pay this month
 //   Statement    - what came in, interest, EMI, fine and the loan left after the month
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import { m } from '../api.js';
-import { loanSpecs, pdfBlob, yearSpecs, demandSpec, imageBlob, saveFile, shareFile, shareImage, statementSpec, summarySpec, xlsxBlob } from '../sheetExport.js';
+import { loanSpecs, pdfBlob, yearSpecs, demandSpec, imageBlob, saveFile, shareFiles, shareFilesFor, statementSpec, summarySpec, xlsxBlob } from '../sheetExport.js';
 import { t } from '../i18n.js';
 import { monthName, rupee, todayISO } from '../util.js';
 
@@ -56,7 +56,8 @@ const stTotals = computed(() => {
 });
 // open the sheet as a picture first; download / share only from there
 //   one  = the sheet on screen, month = Paise Bharna + Statement together
-const view = ref(null); // { specs, name, url }
+const view = ref(null); // { specs, name, url, files }
+const canShare = typeof navigator !== 'undefined' && !!navigator.canShare;
 async function openView(which, at = month.value) {
   if (which === 'year') {
     busyYear.value = true;
@@ -87,6 +88,13 @@ async function openView(which, at = month.value) {
   const name = which === 'month' ? `gat-${d.value.month.slice(0, 7)}` : specs[0].file;
   view.value = { specs, name, url: URL.createObjectURL(await imageBlob(specs)) };
 }
+// make the Share files as soon as a sheet opens (see shareFilesFor)
+watch(() => view.value && view.value.url, async () => {
+  const v = view.value;
+  if (!v || !canShare || v.files) return;
+  const files = await shareFilesFor(v.specs, v.name, v.year || v.pdfShare).catch(() => null);
+  if (view.value === v) v.files = files;
+});
 function closeView() {
   URL.revokeObjectURL(view.value.url);
   view.value = null;
@@ -100,7 +108,7 @@ async function exportAs(kind) {
   busyExport.value = kind;
   try {
     // the year has a page per month: share it as one PDF, like the PDF button
-    if (kind === 'share') await (view.value.year || view.value.pdfShare ? shareFile(await pdfBlob(specs), `${name}.pdf`) : shareImage(specs, name));
+    if (kind === 'share') await shareFiles(view.value.files, name);
     else if (kind === 'pdf') saveFile(await pdfBlob(specs), `${name}.pdf`);
     else if (kind === 'image') saveFile(await imageBlob(view.value.year ? specs[0] : specs), `${name}.png`);
     else saveFile(await xlsxBlob(specs), `${name}.xlsx`);
@@ -108,7 +116,6 @@ async function exportAs(kind) {
     error.value = e.message;
   } finally { busyExport.value = ''; }
 }
-const canShare = typeof navigator !== 'undefined' && !!navigator.canShare;
 const notPaid = computed(() => rows.value.filter((r) => !paid(r)).map((r) => r.member_name.split(' ')[0]));
 </script>
 
@@ -146,7 +153,7 @@ const notPaid = computed(() => rows.value.filter((r) => !paid(r)).map((r) => r.m
         <p v-if="view.pdfShare" class="muted small note">{{ t('Page 1: this month. Page 2: the whole gat year.') }}</p>
         <p v-if="view.year" class="muted small note">{{ t('Share, PDF and Excel have the year total and every month.') }}</p>
         <div class="exports">
-          <button v-if="canShare" class="ex share" :disabled="!!busyExport" @click="exportAs('share')"><Icon name="share" :size="18" />{{ t('Share') }}</button>
+          <button v-if="canShare" class="ex share" :disabled="!!busyExport || !view.files" @click="exportAs('share')"><Icon name="share" :size="18" />{{ view.files ? t('Share') : '…' }}</button>
           <button class="ex" :disabled="!!busyExport" @click="exportAs('image')"><Icon name="image" :size="18" />{{ t('Download image') }}</button>
           <button class="ex" :disabled="!!busyExport" @click="exportAs('csv')"><Icon name="table" :size="18" />Excel</button>
           <button class="ex pdf" :disabled="!!busyExport" @click="exportAs('pdf')"><Icon name="image" :size="18" />PDF</button>
