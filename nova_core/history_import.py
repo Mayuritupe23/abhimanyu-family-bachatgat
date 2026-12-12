@@ -109,7 +109,7 @@ def run(folder):
 			doctype="Loan", member=member[r["Member ID"]], member_name=r["Member Name"], amount=flt(r["Amount"]),
 			purpose=r["Note"], is_opening=int(r["Not From Group Cash"] or 0),
 			opening_date=r["Given On"] if int(r["Not From Group Cash"] or 0) else None,
-			# loans from before the app have no close date; ones from Nov 2026 on follow the 10-month rule
+			# loans from before the app have no close date; ones from Nov 2026 on follow the 12-month (Group Settings) rule
 			status="Active", application_date=r["Given On"], disbursed_on=r["Given On"], due_date=r.get("Close By") or None,
 			outstanding=flt(r["Amount"]), docstatus=1,
 		))

@@ -73,7 +73,7 @@ async function giveMoney(l, e) {
   const ok = await ask({
     title: t('Has the loan money been given?'),
     lines: [[t('Member'), l.member_name], [t('Loan amount'), rupee(l.amount)], [t('Date'), day(todayISO())], [t('Screenshot'), `✔ ${files.length}`]],
-    note: t('Press this only after the full amount has reached the member. Interest starts from next month and the loan must be closed within 10 months.'),
+    note: t('Press this only after the full amount has reached the member. Interest starts from next month and the loan must be closed within 12 months.'),
     ok: t('Yes, money given'),
   });
   if (ok) await sendProof('disburse_loan', l, files);

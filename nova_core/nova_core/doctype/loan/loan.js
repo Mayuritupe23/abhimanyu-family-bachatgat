@@ -54,7 +54,7 @@ frappe.ui.form.on("Loan", {
 					({ proof }) => gat.confirm({
 						title: __("Has the loan money been given?"),
 						lines: [[__("Member"), frm.doc.member_name], [__("Loan amount"), format_currency(frm.doc.amount)], [__("Date"), frappe.datetime.str_to_user(frappe.datetime.get_today())]],
-						note: __("Press this only after the full amount has reached the member. Interest starts from next month and the loan must be closed within 10 months."),
+						note: __("Press this only after the full amount has reached the member. Interest starts from next month and the loan must be closed within 12 months."),
 						ok: __("Yes, money given"),
 					}).then((ok) => ok && frappe
 						.xcall("nova_core.nova_core.doctype.loan.loan.disburse", { loan: frm.doc.name, proof })

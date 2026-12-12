@@ -25,7 +25,7 @@ class Loan(Document):
 		if not self.get("is_opening"):
 			self.status = "Applied"
 			return
-		# an old loan comes in already running: no voting, no limit, and no 10-month close rule
+		# an old loan comes in already running: no voting, no limit, and no 12-month (Group Settings) close rule
 		# (that rule started with the app in Nov 2026)
 		frappe.only_for(("Khajinadar", "System Manager"))
 		self.update(dict(status="Active", disbursed_on=self.opening_date, due_date=None, outstanding=self.amount))

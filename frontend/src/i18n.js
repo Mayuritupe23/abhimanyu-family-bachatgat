@@ -102,7 +102,7 @@ const MR = {
   "Yes, approve loan": "होय, कर्ज मंजूर करा",
   "Yes, reject request": "होय, नामंजूर करा",
   "Has the loan money been given?": "कर्जाचे पैसे दिले का?",
-  "Press this only after the full amount has reached the member. Interest starts from next month and the loan must be closed within 10 months.": "पूर्ण रक्कम सभासदाला मिळाल्यावरच हे दाबा. व्याज पुढील महिन्यापासून सुरू होईल आणि कर्ज १० महिन्यांत फेडावे लागेल.",
+  "Press this only after the full amount has reached the member. Interest starts from next month and the loan must be closed within 12 months.": "पूर्ण रक्कम सभासदाला मिळाल्यावरच हे दाबा. व्याज पुढील महिन्यापासून सुरू होईल आणि कर्ज १२ महिन्यांत फेडावे लागेल.",
   "Yes, money given": "होय, पैसे दिले",
   "Has this money reached the account?": "हे पैसे खात्यात जमा झाले का?",
   "Check the screenshot and the bank / UPI app first. Approve only if the full amount has arrived. After approval it goes into the member's khata and the group account.": "आधी स्क्रीनशॉट आणि बँक / UPI ॲप तपासा. पूर्ण रक्कम आली असेल तरच मंजूर करा. मंजुरीनंतर ही रक्कम सभासदाच्या खात्यात आणि गटाच्या हिशोबात जाईल.",
