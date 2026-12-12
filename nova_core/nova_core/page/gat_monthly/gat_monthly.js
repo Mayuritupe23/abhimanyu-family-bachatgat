@@ -227,6 +227,7 @@ class GatMonthly {
 				<button class="gm-btn" data-image="one">👁 ${__("View sheet")}</button>
 				<button class="gm-btn ghost" data-image="month">📅 ${__("Whole month (both sheets)")}</button>
 				<button class="gm-btn ghost" data-image="year">📆 ${__("Whole year (all statements)")}</button>
+				<button class="gm-btn ghost" data-image="monthend">📄 ${__("Statement + Total Summary")}</button>
 				<button class="gm-btn ghost" data-image="summary">🧾 ${__("Total Summary")}</button>
 				<button class="gm-btn ghost" data-image="loans">💰 ${__("Loan Report")}</button>
 			</div>
@@ -279,11 +280,13 @@ class GatMonthly {
 		const total = which === "one" ? Promise.resolve(null) : frappe.xcall("nova_core.monthly.month_summary", { month: at }).then(gat.sheets.summarySpec);
 		return total.then((card) => {
 			const specs = which === "summary" ? [card] : which === "month" ? [this.demand_spec(), this.statement_spec(), card]
+				: which === "monthend" ? [this.statement_spec(), card]
 				: [this.tab === "statement" ? this.statement_spec() : this.demand_spec()];
 			this.show({
 				specs, pics: specs,
-				name: which === "month" ? `gat-${ym}` : specs[0].file,
-				title: which === "month" ? __("Whole month") + " · " + this.month.format("MMMM YYYY") : specs[0].title,
+				name: which === "month" ? `gat-${ym}` : which === "monthend" ? `month-end-${ym}` : specs[0].file,
+				title: which === "month" ? __("Whole month") + " · " + this.month.format("MMMM YYYY")
+					: which === "monthend" ? __("Statement + Total Summary") + " · " + this.month.format("MMMM YYYY") : specs[0].title,
 			});
 		});
 	}

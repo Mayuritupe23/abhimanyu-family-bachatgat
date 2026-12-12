@@ -83,10 +83,11 @@ async function openView(which, at = month.value) {
     // month-end: Paise Bharna + Statement + the Total Summary card
     const total = which === 'one' ? null : summarySpec(await m('month_summary', { month: d.value.month }));
     specs = which === 'summary' ? [total] : which === 'month' ? [demandSpec(d.value), statementSpec(d.value), total]
+      : which === 'monthend' ? [statementSpec(d.value), total]
       : [tab.value === 'statement' ? statementSpec(d.value) : demandSpec(d.value)];
   } catch (e) { error.value = e.message; return; }
-  const name = which === 'month' ? `gat-${d.value.month.slice(0, 7)}` : specs[0].file;
-  view.value = { specs, name, url: URL.createObjectURL(await imageBlob(specs)) };
+  const name = which === 'month' ? `gat-${d.value.month.slice(0, 7)}` : which === 'monthend' ? `month-end-${d.value.month.slice(0, 7)}` : specs[0].file;
+  view.value = { specs, name, url: URL.createObjectURL(await imageBlob(specs)), title: which === 'monthend' ? t('Statement + Summary') : '' };
 }
 // make the Share files as soon as a sheet opens (see shareFilesFor)
 watch(() => view.value && view.value.url, async () => {
@@ -138,6 +139,7 @@ const notPaid = computed(() => rows.value.filter((r) => !paid(r)).map((r) => r.m
       <button class="ex" @click="openView('one')"><Icon name="image" :size="18" />{{ t('View sheet') }}</button>
       <button class="ex month" @click="openView('month')"><Icon name="table" :size="18" />{{ t('Whole month') }}</button>
       <button class="ex year" :disabled="busyYear" @click="openView('year')"><Icon name="table" :size="18" />{{ busyYear ? '…' : t('Whole year') }}</button>
+      <button class="ex monthend" @click="openView('monthend')"><Icon name="table" :size="18" />{{ t('Statement + Summary') }}</button>
       <button class="ex total" @click="openView('summary')"><Icon name="table" :size="18" />{{ t('Total Summary') }}</button>
       <button class="ex loans" @click="openView('loans')"><Icon name="table" :size="18" />{{ t('Loan Report') }}</button>
     </div>
@@ -221,6 +223,7 @@ const notPaid = computed(() => rows.value.filter((r) => !paid(r)).map((r) => r.m
 .ex:disabled { opacity: .5; }
 .ex.pdf { background: #b91c1c; border-color: #b91c1c; color: #fff; }
 .ex.year { background: #b45309; border-color: #b45309; color: #fff; }
+.ex.monthend { background: #0f766e; border-color: #0f766e; color: #fff; }
 .ex.loans { background: #6d28d9; border-color: #6d28d9; color: #fff; }
 .ex.total { background: #0b3356; border-color: #0b3356; color: #fff; }
 .ex.month { background: #14532d; border-color: #14532d; color: #fff; }
