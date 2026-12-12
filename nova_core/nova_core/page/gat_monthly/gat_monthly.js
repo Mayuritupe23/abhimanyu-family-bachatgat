@@ -235,7 +235,7 @@ class GatMonthly {
 				${spec.subtitle ? `<div class="gm-sheet-sub">${esc(spec.subtitle)}</div>` : ""}
 				${spec.meta ? `<div class="gm-sheet-meta">${spec.meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div>` : ""}
 				<table class="gm-table sheet">
-					<thead><tr>${spec.cols.map(([l]) => `<th>${esc(l)}</th>`).join("")}</tr></thead>
+					<thead><tr>${spec.cols.map(([l, a]) => `<th class="${a}">${esc(l)}</th>`).join("")}</tr></thead>
 					<tbody>${spec.rows.map((r) => `<tr>${r.map(cell).join("")}</tr>`).join("")}</tbody>
 					<tfoot><tr>${spec.total.map((v, i) => `<td class="${spec.cols[i][1]}">${typeof v === "number" ? num(v) : esc(v)}</td>`).join("")}</tr></tfoot>
 				</table>
@@ -386,7 +386,7 @@ class GatMonthly {
 			.gm-table tbody tr:nth-child(even) td { background: color-mix(in srgb, #16a34a 4%, transparent); }
 			.gm-table tr.sent td { background: color-mix(in srgb, #0284c7 8%, transparent) !important; }
 			.gm-table tr.paid td { background: color-mix(in srgb, #16a34a 9%, transparent) !important; }
-			.gm-table td.r { text-align: right; } .gm-table td.c { text-align: center; }
+			.gm-table td.r, .gm-table th.r { text-align: right; } .gm-table td.c, .gm-table th.c { text-align: center; }
 			.gm-table td.red { color: #dc2626; font-weight: 700; }
 			.gm-table input, .gm-table select { height: 30px; border: 1px solid var(--border-color); border-radius: 8px; padding: 0 8px; background: var(--control-bg); }
 			.gm-table input.emi { width: 90px; text-align: right; }
